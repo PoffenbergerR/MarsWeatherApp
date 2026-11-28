@@ -1,24 +1,57 @@
+# importing the tensorflow library allows for up to date predictions to be made
+# automatically when a new streamlit session starts
+import os
+os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
+import tensorflow
 import streamlit as st
+import json
 from datetime import date
 import pandas as pd
 from pathlib import Path
+from data.MarsWeatherDataCollection import get_data
+from models.create_lstm_model import lstm_predictions
 
-data_path = Path(__file__).resolve().parent / "data" / "MarsWeatherData.json"
-d = pd.read_json(data_path)
-filtered_df = d["data"]["soles"]
-df = pd.DataFrame(filtered_df)
-df = df.set_index("terrestrial_date")
-df.rename(columns={"min_temp": "Min Temperature", "max_temp": "Max Temperature",
-                   "pressure": "Pressure", "atmo_opacity":"Atmosphere Opacity",
-                   "local_uv_irradiance_index": "UV Irradiance Index",
-                   "min_gts_temp": "Min Ground Temperature",
-                   "max_gts_temp": "Max Ground Temperature",
-                   "sunrise": "Sunrise", "sunset": "Sunset", "season": "Season"}, inplace=True)
+#sometimes the site is down, so the except handles that problem by using backup files
+try:
+    #This makes sure the data is up to date when streamlit is initialized
+    #It only runs once per session, so it shouldn't do too many api calls
+    if "initialized" not in st.session_state:
+        st.session_state.initialized = True
+        get_data()
+        lstm_predictions()
+    data_path = Path(__file__).resolve().parent / "data" / "MarsWeatherData.json"
+    data = json.load(open(data_path))
+    d = pd.DataFrame(data['soles'])
 
-lstm_preds_path = Path(__file__).resolve().parent / "data" / "lstm_predictions.csv"
-lstmdf = pd.read_csv(lstm_preds_path)
-lstmdf = lstmdf.set_index("terrestrial_date")
+    df = d.set_index("terrestrial_date")
+    df.rename(columns={"min_temp": "Min Temperature", "max_temp": "Max Temperature",
+                    "pressure": "Pressure", "atmo_opacity":"Atmosphere Opacity",
+                    "local_uv_irradiance_index": "UV Irradiance Index",
+                    "min_gts_temp": "Min Ground Temperature",
+                    "max_gts_temp": "Max Ground Temperature",
+                    "sunrise": "Sunrise", "sunset": "Sunset", "season": "Season"}, inplace=True)
 
+    lstm_preds_path = Path(__file__).resolve().parent / "data" / "lstm_predictions.csv"
+    lstmdf = pd.read_csv(lstm_preds_path)
+    lstmdf = lstmdf.set_index("terrestrial_date")
+
+except:
+    data_path = Path(__file__).resolve().parent / "data" / "BackupMarsWeatherData.json"
+    data = json.load(open(data_path))
+    d = pd.DataFrame(data['soles'])
+
+    df = d.set_index("terrestrial_date")
+    df.rename(columns={"min_temp": "Min Temperature", "max_temp": "Max Temperature",
+                    "pressure": "Pressure", "atmo_opacity":"Atmosphere Opacity",
+                    "local_uv_irradiance_index": "UV Irradiance Index",
+                    "min_gts_temp": "Min Ground Temperature",
+                    "max_gts_temp": "Max Ground Temperature",
+                    "sunrise": "Sunrise", "sunset": "Sunset", "season": "Season"}, inplace=True)
+
+    lstm_preds_path = Path(__file__).resolve().parent / "data" / "Backup_lstm_predictions.csv"
+    lstmdf = pd.read_csv(lstm_preds_path)
+    lstmdf = lstmdf.set_index("terrestrial_date")
+    
 most_recent_date = df.index[0]
 min_date = df.index[-1]
 day_ahead = lstmdf.index[-1]
@@ -110,12 +143,12 @@ def change_date():
 st.markdown("<h1 style='text-align: center; color: #921f02;'>Mars Weather Forecast</h1>", unsafe_allow_html=True)
 
 image_path = Path(__file__).resolve().parent / "images" / "mars.png"
+curiosity_path_image = Path(__file__).resolve().parent / "images" / "Curiosity_path.jpg"
 
-left, center, right= st.columns([1, 2, 1])
-
-with center:
+#left, center, right= st.columns([1, 2, 1])
+left, right = st.columns([2,2])
+with left:
     st.image(
-    
         str(image_path),
         caption="This self-portrait of NASA's Curiosity Mars rover shows the vehicle on " \
         "Vera Rubin Ridge, which it's been investigating for the past several months. " \
@@ -123,10 +156,21 @@ with center:
         "begin exploring. In the coming week, Curiosity will begin to climb this slope. " \
         "North is on the left and west is on the right, with Gale Crater's rim on the horizon " \
         "of both edges.",
-        width=500
+        width=350
 )
+with right:
+    st.image(
+        str(curiosity_path_image),
+        caption="This map shows the route driven by NASA's Curiosity Mars rover, from the " \
+        "location where it landed in August 2012 to its location in August 2019, and its " \
+        "planned path to additional geological layers of lower \"Mount Sharp.\" The blue " \
+        "star near top center marks \"Bradbury Landing,\" the site where Curiosity " \
+        "arrived on Mars on Aug. 5, 2012, PDT (Aug. 6, EDT and Universal Time). Curiosity " \
+        "landed on Aeolis Palus, the plains surrounding Aeolis Mons (Mount Sharp) in Gale Crater.",
+        width=325
+    )
 
-left, middle, right = st.columns([2, 1, 2])
+left2, middle, right2 = st.columns([2, 1, 2])
 middle.date_input(
     "Terrestrial Date", 
     value=date.fromisoformat(most_recent_date), 

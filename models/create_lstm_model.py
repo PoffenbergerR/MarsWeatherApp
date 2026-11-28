@@ -13,14 +13,14 @@ import csv
 from datetime import datetime, timedelta
 from collections import deque
 from pathlib import Path
+import json
 
 current_path = Path(__file__).parent.absolute()
 
 def create_mars_lstm(show_metrics=True):
     # Load the dataset without attempting to parse dates
-    d = pd.read_json(str(current_path.parent) + '/data/MarsWeatherData.json')
-    filtered_df = d["data"]["soles"]
-    df = pd.DataFrame(filtered_df)
+    data = json.load(open(str(current_path.parent) + '/data/MarsWeatherData.json'))
+    df = pd.DataFrame(data["soles"])
 
     #uv index has Very_High, High, Moderate, Low, Very_Low
     #season has month in it so I need to drop that so it's just the number
@@ -120,18 +120,8 @@ def create_mars_lstm(show_metrics=True):
             print(f"{variables[i]} Mean Squared Error (MSE):", mse)
             print(f"{variables[i]} Root Mean Squared Error (RMSE):", rmse)
 
-        uv_str = {
-            0: "Very_Low",
-            1: "Low",
-            2: "Moderate",
-            3: "High",
-            4: "Very_High"
-        }
         true_values = scaler.inverse_transform(test_y)
         predicted_values = scaler.inverse_transform(predictions)
-        pred_df = pd.DataFrame(predicted_values, index=df.index[train_size + sequence_length:], columns=variables)
-        pred_df['local_uv_irradiance_index'] = pred_df["local_uv_irradiance_index"].clip(lower=0, upper=4).round(0).astype(int).map(uv_str)
-        pred_df.to_csv(str(current_path.parent) + "/data/lstm_predictions.csv", index_label="terrestrial_date")
 
         for i in range(len(variables)):
             # Plotting predicted and actual temperatures
@@ -149,11 +139,10 @@ def create_mars_lstm(show_metrics=True):
             plt.legend()
             plt.show()
 
-def lstm_next_day_pred():
+def lstm_predictions():
     # down below loads the lstm model to predict the next day based on the last/most recent 50 days
-    d = pd.read_json(str(current_path.parent) + '/data/MarsWeatherData.json')
-    filtered_df = d["data"]["soles"]
-    df = pd.DataFrame(filtered_df)
+    data = json.load(open(str(current_path.parent) + '/data/MarsWeatherData.json'))
+    df = pd.DataFrame(data["soles"])
 
     df = df.set_index("terrestrial_date")
 
@@ -162,7 +151,7 @@ def lstm_next_day_pred():
 
     # this just takes the first 50 most recent records so the computer 
     # doesn't have to do so much processing
-    df = df[:50] 
+    # df = df[:50] 
 
     df = df.replace('--', np.nan)
     df = df.ffill()
@@ -182,11 +171,44 @@ def lstm_next_day_pred():
     # Normalize the data
     scaler = MinMaxScaler(feature_range=(-1, 1))
     scaled_data = scaler.fit_transform(df)
+    
+    # saving the predictions for the test portion of the data to a csv
+    sequence_length = 50  # Number of time steps in each sequence 50 seems to do best
+    num_features = len(df.columns)
 
+    # Create sequences and corresponding labels
+    sequences = []
+    labels = []
+    for i in range(len(scaled_data) - sequence_length):
+        seq = scaled_data[i:i+sequence_length]
+        label = scaled_data[i+sequence_length]  #This will make it predict every variable
+        sequences.append(seq)
+        labels.append(label)
+
+    # Convert to numpy arrays
+    sequences = np.array(sequences)
+    labels = np.array(labels)
+
+    # Split into train and test sets
+    train_size = int(0.85 * len(sequences))
+    train_x, test_x = sequences[:train_size], sequences[train_size:]
 
     loaded_model = saving.load_model(str(current_path) + "/lstm_model.keras")
+    predictions = loaded_model.predict(test_x)
+    uv_str = {
+        0: "Very_Low",
+        1: "Low",
+        2: "Moderate",
+        3: "High",
+        4: "Very_High"
+    }
+    predicted_values = scaler.inverse_transform(predictions)
+    pred_df = pd.DataFrame(predicted_values, index=df.index[train_size + sequence_length:], columns=variables)
+    pred_df['local_uv_irradiance_index'] = pred_df["local_uv_irradiance_index"].clip(lower=0, upper=4).round(0).astype(int).map(uv_str)
+    pred_df.to_csv(str(current_path.parent) + "/data/lstm_predictions.csv", index_label="terrestrial_date")
 
-    last_window_3d = np.expand_dims(scaled_data, axis=0)
+    # saving the next day (not in nasa json file) prediction to the csv file
+    last_window_3d = np.expand_dims(scaled_data[-50:], axis=0)
     predicted_scaled = loaded_model.predict(last_window_3d)
     future_pred = scaler.inverse_transform(predicted_scaled)
     future_pred = list(future_pred[0])
@@ -199,7 +221,6 @@ def lstm_next_day_pred():
         4: "Very_High"
     }
 
-    print(uv_str[round(future_pred[3])])
     if round(future_pred[3]) > 4:
         future_pred[3] = "Very_High"
     elif round(future_pred[3]) < 0:
@@ -227,5 +248,5 @@ def lstm_next_day_pred():
 
 if __name__ == "__main__":
     #create_mars_lstm()
-    future_pred = lstm_next_day_pred()
+    future_pred = lstm_predictions()
     print(future_pred)

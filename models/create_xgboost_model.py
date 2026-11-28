@@ -5,14 +5,14 @@ import matplotlib.pyplot as plt
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 import xgboost as xgb
 from pathlib import Path
+import json
 
 current_path = Path(__file__).parent.absolute()
 
 def create_mars_xgboost(show_metrics=True):
     # Load the dataset without attempting to parse dates
-    d = pd.read_json(str(current_path.parent) + '/data/MarsWeatherData.json')
-    filtered_df = d["data"]["soles"]
-    df = pd.DataFrame(filtered_df)
+    data = json.load(open(str(current_path.parent) + '/data/MarsWeatherData.json'))
+    df = pd.DataFrame(data["soles"])
 
     df = df.set_index("terrestrial_date")
 
@@ -137,9 +137,8 @@ def create_mars_xgboost(show_metrics=True):
     model.save_model(str(current_path) + "/xgboost_model.json")
 
 def xgboost_next_day_pred():
-    d = pd.read_json(str(current_path.parent) + '/data/MarsWeatherData.json')
-    filtered_df = d["data"]["soles"]
-    df = pd.DataFrame(filtered_df)
+    data = json.load(open(str(current_path.parent) + '/data/MarsWeatherData.json'))
+    df = pd.DataFrame(data["soles"])
 
     df = df.set_index("terrestrial_date")
     variables = ["min_temp", "max_temp", "pressure", "local_uv_irradiance_index", 
