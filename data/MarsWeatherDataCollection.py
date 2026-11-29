@@ -15,7 +15,7 @@ def get_data():
     data = response.json()
 
     #has testing file so other file doesn't get overwritten
-    data_path = Path(__file__).resolve().parent / "xxxMarsWeatherData.json"
+    data_path = Path(__file__).resolve().parent / "MarsWeatherData.json"
     with open(data_path, 'w', encoding='utf-8') as json_file:
         json.dump(data, json_file, ensure_ascii=False, indent=4)
 

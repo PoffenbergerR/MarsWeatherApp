@@ -13,44 +13,63 @@ from models.create_lstm_model import lstm_predictions
 
 #sometimes the site is down, so the except handles that problem by using backup files
 try:
-    #This makes sure the data is up to date when streamlit is initialized
-    #It only runs once per session, so it shouldn't do too many api calls
-    if "initialized" not in st.session_state:
-        st.session_state.initialized = True
+    #This makes sure the data is either updated daily or once someone has interacted with
+    #it once a day has passed.
+    #st.cache resource/data updates for all users of the app
+    #this makes it so that certain peices of code don't repeatedly execute
+    #cache resource is good for things like loading ml models
+    #cache data is good for things like loading dataframes
+    @st.cache_resource(ttl="1d")
+    def update_data():
         get_data()
         lstm_predictions()
-    data_path = Path(__file__).resolve().parent / "data" / "MarsWeatherData.json"
-    data = json.load(open(data_path))
-    d = pd.DataFrame(data['soles'])
+        print("update_data ran")
+    update_data()
 
-    df = d.set_index("terrestrial_date")
-    df.rename(columns={"min_temp": "Min Temperature", "max_temp": "Max Temperature",
-                    "pressure": "Pressure", "atmo_opacity":"Atmosphere Opacity",
-                    "local_uv_irradiance_index": "UV Irradiance Index",
-                    "min_gts_temp": "Min Ground Temperature",
-                    "max_gts_temp": "Max Ground Temperature",
-                    "sunrise": "Sunrise", "sunset": "Sunset", "season": "Season"}, inplace=True)
+    @st.cache_data(ttl="1d")
+    def fetch_data():
+        data_path = Path(__file__).resolve().parent / "data" / "MarsWeatherData.json"
+        data = json.load(open(data_path))
+        d = pd.DataFrame(data['soles'])
 
-    lstm_preds_path = Path(__file__).resolve().parent / "data" / "lstm_predictions.csv"
-    lstmdf = pd.read_csv(lstm_preds_path)
-    lstmdf = lstmdf.set_index("terrestrial_date")
+        df = d.set_index("terrestrial_date")
+        df.rename(columns={"min_temp": "Min Temperature", "max_temp": "Max Temperature",
+                        "pressure": "Pressure", "atmo_opacity":"Atmosphere Opacity",
+                        "local_uv_irradiance_index": "UV Irradiance Index",
+                        "min_gts_temp": "Min Ground Temperature",
+                        "max_gts_temp": "Max Ground Temperature",
+                        "sunrise": "Sunrise", "sunset": "Sunset", "season": "Season"}, inplace=True)
+
+        lstm_preds_path = Path(__file__).resolve().parent / "data" / "lstm_predictions.csv"
+        lstmdf = pd.read_csv(lstm_preds_path)
+        lstmdf = lstmdf.set_index("terrestrial_date")
+        print("fetch_data ran")
+        return df, lstmdf
+    
+    df, lstmdf = fetch_data()
 
 except:
-    data_path = Path(__file__).resolve().parent / "data" / "BackupMarsWeatherData.json"
-    data = json.load(open(data_path))
-    d = pd.DataFrame(data['soles'])
+    @st.cache_data(ttl="1d")
+    def fetch_backup_data():
+        data_path = Path(__file__).resolve().parent / "data" / "BackupMarsWeatherData.json"
+        data = json.load(open(data_path))
+        d = pd.DataFrame(data['soles'])
 
-    df = d.set_index("terrestrial_date")
-    df.rename(columns={"min_temp": "Min Temperature", "max_temp": "Max Temperature",
-                    "pressure": "Pressure", "atmo_opacity":"Atmosphere Opacity",
-                    "local_uv_irradiance_index": "UV Irradiance Index",
-                    "min_gts_temp": "Min Ground Temperature",
-                    "max_gts_temp": "Max Ground Temperature",
-                    "sunrise": "Sunrise", "sunset": "Sunset", "season": "Season"}, inplace=True)
+        df = d.set_index("terrestrial_date")
+        df.rename(columns={"min_temp": "Min Temperature", "max_temp": "Max Temperature",
+                        "pressure": "Pressure", "atmo_opacity":"Atmosphere Opacity",
+                        "local_uv_irradiance_index": "UV Irradiance Index",
+                        "min_gts_temp": "Min Ground Temperature",
+                        "max_gts_temp": "Max Ground Temperature",
+                        "sunrise": "Sunrise", "sunset": "Sunset", "season": "Season"}, inplace=True)
 
-    lstm_preds_path = Path(__file__).resolve().parent / "data" / "Backup_lstm_predictions.csv"
-    lstmdf = pd.read_csv(lstm_preds_path)
-    lstmdf = lstmdf.set_index("terrestrial_date")
+        lstm_preds_path = Path(__file__).resolve().parent / "data" / "Backup_lstm_predictions.csv"
+        lstmdf = pd.read_csv(lstm_preds_path)
+        lstmdf = lstmdf.set_index("terrestrial_date")
+        print("fetch_backup_data ran")
+        return df, lstmdf
+    
+    df, lstmdf = fetch_backup_data()
     
 most_recent_date = df.index[0]
 min_date = df.index[-1]

@@ -10,7 +10,7 @@ Displays actual weather information pulled from Curiosity located at Gale Crater
 
 Displays weather predictions made by the LSTM model based on multivariate time series historical data.
 
-With each streamlit session, the Mars Weather Data file is updated along with the LSTM predictions.
+The Mars Weather Data file is updated along with the LSTM predictions daily, or when ran again after a day has passed.
 
 In the calendar box, you select the date you want the UI to display information for. The information right below it will fill with the coresponding actual and predicted weather data, so you have a comparison of our results to the real waether.
 
