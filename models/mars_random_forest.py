@@ -4,15 +4,15 @@ from sklearn.model_selection import train_test_split
 from sklearn.metrics import mean_absolute_error, r2_score
 import matplotlib.pyplot as plt
 import numpy as np
-
+import json
 
 
 #*
 file = "data/MarsWeatherData.json"
 
-mars_json = pd.read_json(file)
+mars_json = json.load(open(file))
 
-mars = pd.DataFrame(mars_json.loc["soles", "data"])
+mars = pd.DataFrame(mars_json["soles"])
 
 print("Mars data loaded!")
 print("\ncolumns:")
