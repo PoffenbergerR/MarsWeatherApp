@@ -1,0 +1,9 @@
+requests
+streamlit
+keras
+tensorflow
+scikit-learn
+pandas
+numpy
+matplotlib
+xgboost
